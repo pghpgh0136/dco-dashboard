@@ -394,7 +394,21 @@ def generate_gemini(prompt_text, system_instruction=None, tools=None):
                     "text": cleaned
                 }
         except urllib.error.HTTPError as e:
-            last_error = e
+            err_detail = f"HTTP {e.code}"
+            try:
+                err_body = e.read().decode("utf-8", errors="replace")
+                err_json = json.loads(err_body)
+                err_obj = err_json.get("error", {}) if isinstance(err_json, dict) else {}
+                err_code = err_obj.get("code", e.code)
+                err_status = err_obj.get("status", "")
+                err_msg = err_obj.get("message", "")
+                if err_msg or err_status:
+                    err_detail = f"HTTP {err_code} ({err_status}): {err_msg}" if err_status else f"HTTP {err_code}: {err_msg}"
+                elif err_body:
+                    err_detail = f"HTTP {e.code}: {err_body[:200]}"
+            except Exception:
+                err_detail = str(e)
+            last_error = err_detail
             continue
         except Exception as e:
             last_error = e
