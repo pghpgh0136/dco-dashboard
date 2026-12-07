@@ -2296,6 +2296,144 @@
             font-size: 11px;
             font-weight: 600;
         }
+        /* 🔍 아키텍처 자세히 보기 모달 & 애니메이션 */
+        .arch-zoom-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.88);
+            z-index: 100000;
+            backdrop-filter: blur(6px);
+            flex-direction: column;
+        }
+        .arch-zoom-modal.active { display: flex; }
+        .arch-zoom-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 18px;
+            background: rgba(15, 23, 42, 0.96);
+            border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+            color: #f8fafc;
+        }
+        .arch-zoom-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .arch-zoom-btn {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            color: #e2e8f0;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .arch-zoom-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+        .arch-zoom-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+        .arch-zoom-body {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .arch-zoom-canvas {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+            background: radial-gradient(circle at center, rgba(30, 41, 59, 0.45), rgba(2, 6, 23, 0.92));
+            touch-action: none;
+        }
+        .arch-zoom-canvas:active { cursor: grabbing; }
+        .arch-zoom-stage {
+            transform-origin: 0 0;
+            display: inline-block;
+            padding: 12px;
+        }
+        .arch-zoom-stage svg text,
+        .arch-zoom-stage svg .nodeLabel,
+        .arch-zoom-stage svg .edgeLabel {
+            font-size: 14px !important;
+        }
+        .arch-zoom-stage svg .node { cursor: pointer; transition: filter 0.25s ease, opacity 0.25s ease; }
+        .arch-zoom-stage svg .node:hover { filter: brightness(1.2); }
+        #mermaidTarget1 svg .node { transition: opacity 0.25s ease, filter 0.25s ease; }
+        .arch-node-dimmed { opacity: 0.22 !important; }
+        .arch-node-active rect,
+        .arch-node-active polygon,
+        .arch-node-active path {
+            stroke: var(--arch-flow-color, #f59e0b) !important;
+            stroke-width: 4px !important;
+            filter: drop-shadow(0 0 10px var(--arch-flow-color, rgba(245, 158, 11, 0.85)));
+        }
+        .arch-edge-active {
+            stroke: var(--arch-flow-color, #f59e0b) !important;
+            stroke-width: 3.5px !important;
+            filter: drop-shadow(0 0 6px var(--arch-flow-color, rgba(245, 158, 11, 0.8)));
+        }
+        .arch-flow-particle {
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        #mermaidTarget1 .flowchart-link {
+            stroke-dasharray: 6 4;
+            animation: archDashFlow 1.8s linear infinite;
+        }
+        @keyframes archDashFlow {
+            to { stroke-dashoffset: -20; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #mermaidTarget1 .flowchart-link { animation: none !important; stroke-dasharray: none !important; }
+        }
+        .arch-flow-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .arch-flow-btn {
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            color: #cbd5e1;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .arch-flow-btn:hover { border-color: #38bdf8; color: #f8fafc; }
+        .arch-flow-btn.active {
+            background: var(--arch-btn-color, #0284c7);
+            border-color: var(--arch-btn-color, #38bdf8);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+        }
+        .arch-detail-panel {
+            width: 260px;
+            background: rgba(15, 23, 42, 0.96);
+            border-left: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 14px;
+            overflow-y: auto;
+            color: #e2e8f0;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+        @media (max-width: 768px) {
+            .arch-zoom-body { flex-direction: column; }
+            .arch-detail-panel {
+                width: 100%;
+                max-height: 36vh;
+                border-left: none;
+                border-top: 1px solid rgba(56, 189, 248, 0.25);
+            }
+        }
 </style>
 </head>
 <body>
@@ -2777,22 +2915,38 @@
                             <div class="arch-3col-grid">
                                 <!-- 1열: 시스템 상호작용 구성도 -->
                                 <div style="display: flex; flex-direction: column;">
-                                    <div style="font-size: 12px; font-weight: 700; color: var(--text-bright); margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
-                                        <span>🌐</span> 시스템 구조 & 데이터 흐름도
+                                    <div style="font-size: 12px; font-weight: 700; color: var(--text-bright); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                                        <span><span>🌐</span> 시스템 구조 & 데이터 흐름도</span>
+                                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">다이어그램 클릭 시 전체 화면 확대</span>
                                     </div>
-                                    <div class="mermaid-container" style="background: var(--bg-inner); border: 1px solid var(--border2); border-radius: 8px; padding: 10px; overflow-x: auto; flex: 1; min-height: 340px; display: flex; align-items: center; justify-content: center;" id="mermaidContainer1">
+                                    <div id="archInlineFlowBar" class="arch-flow-bar">
+                                        <button class="arch-flow-btn" data-flow="chat" style="--arch-btn-color:#a855f7;" onclick="selectArchFeature('chat')">🤖 AI 비서</button>
+                                        <button class="arch-flow-btn" data-flow="study" style="--arch-btn-color:#0ea5e9;" onclick="selectArchFeature('study')">🧠 AI 학습실</button>
+                                        <button class="arch-flow-btn" data-flow="pdf" style="--arch-btn-color:#f59e0b;" onclick="selectArchFeature('pdf')">📄 PDF 지식카드</button>
+                                        <button class="arch-flow-btn" data-flow="quiz" style="--arch-btn-color:#10b981;" onclick="selectArchFeature('quiz')">🎯 실무 퀴즈</button>
+                                        <button class="arch-flow-btn" data-flow="memo" style="--arch-btn-color:#3b82f6;" onclick="selectArchFeature('memo')">📝 메모/리마인더</button>
+                                    </div>
+                                    <div id="archInlineStepBar" style="display:none; font-size:11.5px; color:#cbd5e1; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.25); border-radius:6px; padding:6px 10px; margin-bottom:8px;"></div>
+                                    <div class="mermaid-container" onclick="openArchZoomModal()" title="클릭하여 전체 화면으로 확대" style="background: var(--bg-inner); border: 1px solid var(--border2); border-radius: 8px; padding: 10px; overflow-x: auto; flex: 1; min-height: 340px; display: flex; align-items: center; justify-content: center; cursor: pointer;" id="mermaidContainer1">
     <pre class="mermaid-src" style="display:none;">
 flowchart TD
     subgraph Client ["🖥️ 브라우저 (Frontend - index.html)"]
         UI["대시보드 UI & 시간표"]
         AuthUI["로그인 & 회원가입"]
-        StoreUI["메모 / 퀴즈 / 카드"]
+        StoreUI["메모 / 실무퀴즈(이전·다음) / 카드"]
+        StudyUI["AI 학습실 (메모 퀴즈 생성)"]
         ChatUI["대화형 AI 비서"]
+    end
+
+    subgraph Automation ["🤖 외부 자동화 (Google Drive + n8n)"]
+        GDrive["Google Drive (강의 PDF 업로드)"]
+        N8N["n8n (PDF 감지·텍스트 추출)"]
     end
 
     subgraph Backend ["⚙️ 백엔드 서버 (server.py on Render)"]
         AuthRouter["인증 & 세션 관리\n(PBKDF2-SHA256)"]
         DataRouter["사용자 데이터 동기화\n(/api/user/*)"]
+        AutoRouter["학습 & 자동화 API\n(/api/study/*, /api/n8n/*)"]
         UsageRouter["일일 5회 한도 & 로그\n(/api/log-action)"]
         ChatRouter["AI 오케스트레이터\n(Tool Calling 중계)"]
     end
@@ -2810,11 +2964,17 @@ flowchart TD
 
     AuthUI -->|POST /api/auth/*| AuthRouter
     StoreUI -->|GET /api/user/data\nPOST /api/user/save-data| DataRouter
+    StudyUI -->|POST /api/study/generate-quiz| AutoRouter
     ChatUI -->|POST /api/chat| ChatRouter
     Client -.->|POST /api/log-action| UsageRouter
 
+    GDrive -->|File Created| N8N
+    N8N -->|POST /api/n8n/ingest-pdf-card| AutoRouter
+
     AuthRouter -->|service_role REST| T_Users
     DataRouter -->|service_role REST| T_Data
+    AutoRouter -->|카드/메모 조회·저장| T_Data
+    AutoRouter -->|프롬프트 요약·퀴즈| LLM
     UsageRouter -->|service_role REST| T_Logs
     ChatRouter -.->|대화 저장| T_Logs
 
@@ -2825,10 +2985,12 @@ flowchart TD
     ChatUI -->|시간표/메모/퀴즈/테마 제어| UI
 
     classDef cStyle fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#f8fafc;
+    classDef aStyle fill:#1e293b,stroke:#f59e0b,stroke-width:2px,color:#f8fafc;
     classDef sStyle fill:#1e293b,stroke:#10b981,stroke-width:2px,color:#f8fafc;
     classDef dStyle fill:#1e293b,stroke:#0ea5e9,stroke-width:2px,color:#f8fafc;
     classDef gStyle fill:#1e293b,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
     class Client cStyle;
+    class Automation aStyle;
     class Backend sStyle;
     class Database dStyle;
     class GeminiCloud gStyle;
@@ -2840,10 +3002,17 @@ flowchart TD
 
                                 <!-- 2열: AI 챗봇 시퀀스 흐름도 -->
                                 <div style="display: flex; flex-direction: column;">
-                                    <div style="font-size: 12px; font-weight: 700; color: var(--text-bright); margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
-                                        <span>🔄</span> 시스템 상호작용 시퀀스
+                                    <div style="font-size: 12px; font-weight: 700; color: var(--text-bright); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                                        <span><span>🔄</span> 시스템 상호작용 시퀀스</span>
+                                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">다이어그램 클릭 시 전체 화면 확대</span>
                                     </div>
-                                    <div class="mermaid-container" style="background: var(--bg-inner); border: 1px solid var(--border2); border-radius: 8px; padding: 10px; overflow-x: auto; flex: 1; min-height: 340px; display: flex; align-items: center; justify-content: center;" id="mermaidContainer2">
+                                    <div id="seqInlineFlowBar" class="arch-flow-bar">
+                                        <button class="arch-flow-btn" data-seq="auth" style="--arch-btn-color:#3b82f6;" onclick="selectSeqFeature('auth')">🔐 로그인 인증</button>
+                                        <button class="arch-flow-btn" data-seq="sync" style="--arch-btn-color:#10b981;" onclick="selectSeqFeature('sync')">💾 데이터 저장</button>
+                                        <button class="arch-flow-btn" data-seq="ai" style="--arch-btn-color:#a855f7;" onclick="selectSeqFeature('ai')">🤖 AI 챗봇</button>
+                                    </div>
+                                    <div id="seqInlineStepBar" style="display:none; font-size:11.5px; color:#cbd5e1; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.25); border-radius:6px; padding:6px 10px; margin-bottom:8px;"></div>
+                                    <div class="mermaid-container" onclick="openSeqZoomModal()" title="클릭하여 전체 화면으로 확대" style="background: var(--bg-inner); border: 1px solid var(--border2); border-radius: 8px; padding: 10px; overflow-x: auto; flex: 1; min-height: 340px; display: flex; align-items: center; justify-content: center; cursor: pointer;" id="mermaidContainer2">
     <pre class="mermaid-src" style="display:none;">
 sequenceDiagram
     autonumber
@@ -5258,6 +5427,8 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
                     if (pane) pane.style.display = "none";
                 });
                 if (wideGrid) wideGrid.classList.remove("full-arch-mode");
+                if (typeof stopArchTimer === 'function') stopArchTimer();
+                if (typeof stopSeqTimer === 'function') stopSeqTimer();
                 return;
             }
 
@@ -5268,8 +5439,15 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
             if (wideGrid) {
                 if (tabName === "arch") {
                     wideGrid.classList.add("full-arch-mode");
+                    setTimeout(() => {
+                        if (activeHubTab === "arch" && typeof startArchAutoCycleIfAllowed === 'function') {
+                            startArchAutoCycleIfAllowed();
+                        }
+                    }, 450);
                 } else {
                     wideGrid.classList.remove("full-arch-mode");
+                    if (typeof stopArchTimer === 'function') stopArchTimer();
+                    if (typeof stopSeqTimer === 'function') stopSeqTimer();
                 }
             }
 
@@ -6459,5 +6637,736 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
         }
     </script>
 
+    <!-- 🔍 아키텍처 자세히 보기 모달 -->
+    <div id="archZoomModal" class="arch-zoom-modal" role="dialog" aria-modal="true" aria-label="시스템 아키텍처 자세히 보기">
+        <div class="arch-zoom-header">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <strong style="font-size:15px; color:#38bdf8;">⚙️ 시스템 아키텍처 인터랙티브 탐색</strong>
+                    <span style="font-size:11px; color:#94a3b8;">* 실제 API 호출이나 데이터 저장을 수행하지 않는 시각화 시뮬레이션입니다</span>
+                </div>
+                <div id="archModalFlowBar" class="arch-flow-bar" style="margin-bottom:0;">
+                    <button class="arch-flow-btn" data-flow="chat" style="--arch-btn-color:#a855f7;" onclick="selectArchFeature('chat')">🤖 AI 비서</button>
+                    <button class="arch-flow-btn" data-flow="study" style="--arch-btn-color:#0ea5e9;" onclick="selectArchFeature('study')">🧠 AI 학습실</button>
+                    <button class="arch-flow-btn" data-flow="pdf" style="--arch-btn-color:#f59e0b;" onclick="selectArchFeature('pdf')">📄 PDF 지식카드</button>
+                    <button class="arch-flow-btn" data-flow="quiz" style="--arch-btn-color:#10b981;" onclick="selectArchFeature('quiz')">🎯 실무 퀴즈</button>
+                    <button class="arch-flow-btn" data-flow="memo" style="--arch-btn-color:#3b82f6;" onclick="selectArchFeature('memo')">📝 메모/리마인더</button>
+                </div>
+                <div id="seqModalFlowBar" class="arch-flow-bar" style="margin-bottom:0; display:none;">
+                    <button class="arch-flow-btn" data-seq="auth" style="--arch-btn-color:#3b82f6;" onclick="selectSeqFeature('auth')">🔐 로그인 인증</button>
+                    <button class="arch-flow-btn" data-seq="sync" style="--arch-btn-color:#10b981;" onclick="selectSeqFeature('sync')">💾 데이터 저장</button>
+                    <button class="arch-flow-btn" data-seq="ai" style="--arch-btn-color:#a855f7;" onclick="selectSeqFeature('ai')">🤖 AI 챗봇</button>
+                </div>
+            </div>
+            <div class="arch-zoom-controls">
+                <button class="arch-zoom-btn" onclick="stepActiveModalFlow(-1)">◀ 이전</button>
+                <button id="archPlayPauseBtn" class="arch-zoom-btn primary" onclick="toggleActiveModalPlayPause()">⏸ 일시정지</button>
+                <button class="arch-zoom-btn" onclick="stepActiveModalFlow(1)">다음 ▶</button>
+                <button class="arch-zoom-btn" onclick="resetActiveModalFlow()">↺ 전체 보기</button>
+                <span style="width:1px; height:18px; background:rgba(148,163,184,0.3); margin:0 4px;"></span>
+                <button class="arch-zoom-btn" onclick="zoomArchModal(0.15)">＋</button>
+                <button class="arch-zoom-btn" onclick="zoomArchModal(-0.15)">－</button>
+                <button class="arch-zoom-btn" onclick="resetArchZoom()">100%</button>
+                <button class="arch-zoom-btn" onclick="closeArchZoomModal()" style="border-color:#ef4444; color:#fca5a5;">✕ 닫기 (ESC)</button>
+            </div>
+        </div>
+        <div class="arch-zoom-body">
+            <div id="archZoomCanvas" class="arch-zoom-canvas">
+                <div id="archZoomStage" class="arch-zoom-stage"></div>
+            </div>
+            <div id="archDetailPanel" class="arch-detail-panel">
+                <div style="font-size:12px; color:#38bdf8; font-weight:700; margin-bottom:6px;">📌 단계 및 구성요소 설명</div>
+                <div id="archDetailContent" style="color:#cbd5e1;">상단 기능 버튼을 선택하거나 다이어그램 노드를 클릭하면 실제 처리 순서, API, 데이터 저장 위치가 표시됩니다.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ARCH_NODE_INFO = {
+            UI: { title: '대시보드 UI & 시간표', role: '오늘·내일 시간표, 진도율, 테마 전환 표시', api: '-', data: '로컬 상태 및 시간표 데이터' },
+            AuthUI: { title: '로그인 & 회원가입', role: '사용자 인증 모달 및 Bearer 토큰 관리', api: 'POST /api/auth/login, /register', data: 'localStorage(dco_auth_token)' },
+            StoreUI: { title: '메모 / 실무퀴즈 / 지식카드', role: '메모 작성, 실무퀴즈(이전·다음·미응답 집계), 카드 조회', api: 'GET /api/user/data, POST /api/user/save-data', data: 'user_memos, user_quizzes, user_knowledge_cards' },
+            StudyUI: { title: 'AI 학습실 (메모 퀴즈)', role: '내 메모 기반 맞춤 퀴즈 출제 및 선택 저장', api: 'POST /api/study/generate-quiz', data: 'user_memos 조회 → user_quizzes 수동 저장' },
+            ChatUI: { title: '대화형 AI 비서', role: '자연어 질의응답 및 웹 기능 실행 제어', api: 'POST /api/chat', data: 'user_chat_logs' },
+            GDrive: { title: 'Google Drive (강의 PDF)', role: '지정 폴더에 신규 강의 PDF 업로드 감지 소스', api: 'Google Drive Trigger (File Created)', data: 'PDF 바이너리 파일' },
+            N8N: { title: 'n8n 자동화 워크플로', role: 'PDF 다운로드, 텍스트 추출(최대 12,000자) 및 서버 전송', api: 'POST /api/n8n/ingest-pdf-card (X-N8N-SECRET)', data: 'drive_file_id, file_name, text' },
+            AuthRouter: { title: '인증 & 세션 관리', role: 'PBKDF2-SHA256 비밀번호 검증 및 토큰 발급', api: '/api/auth/*', data: 'user_accounts' },
+            DataRouter: { title: '사용자 데이터 동기화', role: '로그인 사용자 본인 데이터 격리 조회·저장', api: '/api/user/data, /api/user/save-data', data: 'user_memos, user_quizzes, user_knowledge_cards' },
+            AutoRouter: { title: '학습 & 자동화 API', role: '메모 기반 퀴즈 생성 및 n8n PDF 지식카드 자동 등록', api: '/api/study/generate-quiz, /api/n8n/ingest-pdf-card', data: 'user_knowledge_cards (pdf_{user}_{fileId})' },
+            UsageRouter: { title: '일일 한도 & 활동 로그', role: '일반 유저 일일 AI 5회 제한 및 감사 로그 기록', api: '/api/log-action, /api/admin/usage', data: 'api_daily_usage, user_activity_logs' },
+            ChatRouter: { title: 'AI 오케스트레이터', role: 'Gemini 대화 및 DCO_WEB_TOOLS Function Calling 중계', api: 'POST /api/chat', data: 'user_chat_logs' },
+            T_Users: { title: 'user_accounts 테이블', role: '회원 계정, 권한(role), 세션 토큰 저장', api: 'Supabase PostgREST', data: 'username, password_hash, role' },
+            T_Data: { title: '학습 데이터 테이블', role: '사용자별 메모, 퀴즈, 지식카드 격리 저장', api: 'Supabase PostgREST', data: 'user_memos, user_quizzes, user_knowledge_cards' },
+            T_Logs: { title: '로그 & 사용량 테이블', role: 'API 호출량, 활동 로그, 챗봇 대화 저장', api: 'Supabase PostgREST', data: 'api_daily_usage, user_activity_logs, user_chat_logs' },
+            LLM: { title: 'Google Gemini API', role: 'gemini-3.1-flash-lite 기반 요약·퀴즈·대화 생성', api: 'generativelanguage.googleapis.com', data: 'JSON 구조화 응답' },
+            FC: { title: 'Function Calling', role: '시간표/메모/퀴즈/테마 제어 명령 반환', api: 'DCO_WEB_TOOLS', data: 'functionCall JSON' }
+        };
+
+        const ARCH_FEATURE_FLOWS = {
+            chat: {
+                color: '#a855f7',
+                label: '🤖 AI 비서',
+                steps: [
+                    { node: 'ChatUI', title: '사용자 질문 입력', role: '챗봇 창에서 자연어 질문 전송', api: 'sendChatMessage()', data: '브라우저 입력' },
+                    { node: 'ChatRouter', title: '백엔드 AI 중계', role: '세션 인증 및 일일 5회 한도 확인 후 Gemini 호출', api: 'POST /api/chat', data: 'api_daily_usage' },
+                    { node: 'LLM', title: 'Gemini 응답/도구 판단', role: '일반 답변 또는 웹 기능 호출(Function Calling) 결정', api: 'generativelanguage.googleapis.com', data: 'DCO_WEB_TOOLS' },
+                    { node: 'FC', title: '도구 실행 명령 반환', role: 'executeWebAssistantTool()로 대시보드 기능 실행', api: 'DCO_WEB_TOOLS', data: 'functionCall JSON' },
+                    { node: 'UI', title: '화면 제어 및 대화 저장', role: '시간표·메모·퀴즈·테마 제어 및 대화 로그 기록', api: 'Supabase PostgREST', data: 'user_chat_logs' }
+                ]
+            },
+            study: {
+                color: '#0ea5e9',
+                label: '🧠 AI 학습실 (메모 퀴즈)',
+                steps: [
+                    { node: 'StudyUI', title: '과목·문항 수 선택', role: 'generateQuizFromMemo() 실행', api: 'UI / 챗봇 공용 컨트롤러', data: 'subject, count(1~3)' },
+                    { node: 'AutoRouter', title: '메모 조회 및 검증', role: '로그인 사용자 본인 user_memos 최대 8건 조회', api: 'POST /api/study/generate-quiz', data: 'user_memos (격리 조회)' },
+                    { node: 'LLM', title: '맞춤 4지선다 출제', role: '메모 컨텍스트 기반 문제·보기·정답·해설 생성', api: 'generate_gemini()', data: 'JSON 배열 (미저장)' },
+                    { node: 'StudyUI', title: '미리보기 확인', role: 'renderStudyQuizPreview()로 저장 전 검토', api: 'currentGeneratedQuizzesDraft', data: '브라우저 임시 상태' },
+                    { node: 'T_Data', title: '선택 시 수동 저장', role: '저장 버튼 클릭 시에만 실무 퀴즈에 영구 저장', api: 'saveAiQuiz() → /api/user/save-data', data: 'user_quizzes' }
+                ]
+            },
+            pdf: {
+                color: '#f59e0b',
+                label: '📄 PDF 자동 지식 카드',
+                steps: [
+                    { node: 'GDrive', title: '강의 PDF 업로드 감지', role: '지정 폴더의 File Created 이벤트 폴링', api: 'Google Drive Trigger', data: 'PDF 파일 메타/바이너리' },
+                    { node: 'N8N', title: 'PDF 텍스트 추출', role: 'Extract from PDF 후 최대 12,000자 정제·전송', api: 'POST /api/n8n/ingest-pdf-card', data: 'X-N8N-SECRET 인증' },
+                    { node: 'AutoRouter', title: '중복·권한 검증', role: '허용 사용자 및 pdf_{user}_{fileId} 중복 확인', api: '/api/n8n/ingest-pdf-card', data: 'user_accounts 확인' },
+                    { node: 'LLM', title: '강의 요약 카드 생성', role: '프롬프트 인젝션 격리 후 핵심 개념 JSON 생성', api: 'generate_gemini()', data: '지식 카드 JSON' },
+                    { node: 'T_Data', title: '지식 카드 저장', role: '사용자별 고유 ID로 Supabase 저장', api: 'Supabase PostgREST', data: 'user_knowledge_cards' },
+                    { node: 'StoreUI', title: '대시보드 표시', role: '핵심 지식 탭에서 자동 등록된 카드 확인', api: 'GET /api/user/data', data: 'dcoKnowledgeCards' }
+                ]
+            },
+            quiz: {
+                color: '#10b981',
+                label: '🎯 실무 퀴즈',
+                steps: [
+                    { node: 'T_Data', title: '퀴즈 목록 로드', role: '기본 퀴즈 + 사용자 저장 AI 퀴즈 통합 로드', api: 'GET /api/user/data', data: 'user_quizzes' },
+                    { node: 'StoreUI', title: '문제 풀이 및 이전·다음 이동', role: 'quizUserAnswers 배열에 문제별 선택 저장·복원', api: 'prevDcoQuiz() / nextDcoQuiz()', data: 'quizUserAnswers[]' },
+                    { node: 'StoreUI', title: '답 수정 및 미응답 집계', role: 'recalculateQuizStats()로 점수·정답·오답·미응답 계산', api: 'handleQuizAnswer()', data: '미응답은 오답 미포함' }
+                ]
+            },
+            memo: {
+                color: '#3b82f6',
+                label: '📝 메모 및 리마인더',
+                steps: [
+                    { node: 'StoreUI', title: '메모 작성 및 저장', role: 'addMemo()로 현재 과목 자동 태깅 후 저장', api: 'saveMemos()', data: 'localStorage' },
+                    { node: 'DataRouter', title: '서버 동기화', role: '로그인 사용자 메모를 Supabase에 배치 동기화', api: 'POST /api/user/save-data', data: 'Authorization Bearer' },
+                    { node: 'T_Data', title: '사용자별 격리 저장', role: 'username 조건으로 본인 메모만 저장·조회', api: 'Supabase PostgREST', data: 'user_memos' },
+                    { node: 'UsageRouter', title: '활동 로그 기록', role: '메모 작성 활동 감사 로그 비동기 기록', api: 'POST /api/log-action', data: 'user_activity_logs' }
+                ]
+            }
+        };
+
+        let archScale = 1.25;
+        let archPanX = 0;
+        let archPanY = 0;
+        let archDragging = false;
+        let archStartX = 0;
+        let archStartY = 0;
+        let archFlowTimer = null;
+        let archFlowKey = null;
+        let archFlowStep = 0;
+        let archIsPaused = false;
+
+        function applyArchTransform() {
+            const stage = document.getElementById('archZoomStage');
+            if (stage) {
+                stage.style.transform = `translate(${archPanX}px, ${archPanY}px) scale(${archScale})`;
+            }
+        }
+
+        function fitArchZoomToCanvas() {
+            const canvas = document.getElementById('archZoomCanvas');
+            const stage = document.getElementById('archZoomStage');
+            const svg = stage ? stage.querySelector('svg') : null;
+            if (!canvas || !svg) {
+                archScale = 1.25;
+                archPanX = 0;
+                archPanY = 0;
+                applyArchTransform();
+                return;
+            }
+            const cw = canvas.clientWidth || window.innerWidth;
+            const ch = canvas.clientHeight || (window.innerHeight * 0.7);
+            const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width
+                ? svg.viewBox.baseVal
+                : svg.getBoundingClientRect();
+            const sw = vb.width || 800;
+            const sh = vb.height || 600;
+            svg.removeAttribute('width');
+            svg.removeAttribute('height');
+            svg.style.width = sw + 'px';
+            svg.style.height = sh + 'px';
+            const fitScale = Math.min((cw - 32) / sw, (ch - 48) / sh);
+            archScale = Math.max(0.5, Math.min(3.5, +fitScale.toFixed(2)));
+            archPanX = Math.max(12, Math.round((cw - sw * archScale) / 2));
+            archPanY = Math.max(20, Math.round((ch - sh * archScale) / 2));
+            applyArchTransform();
+        }
+
+        function resetArchZoom() {
+            fitArchZoomToCanvas();
+        }
+
+        function zoomArchModal(delta) {
+            archScale = Math.max(0.5, Math.min(2.6, +(archScale + delta).toFixed(2)));
+            applyArchTransform();
+        }
+
+        let archParticleRaf = null;
+
+        function clearArchHighlights() {
+            if (archParticleRaf) {
+                cancelAnimationFrame(archParticleRaf);
+                archParticleRaf = null;
+            }
+            ['mermaidTarget1', 'archZoomStage'].forEach(containerId => {
+                const root = document.getElementById(containerId);
+                if (!root) return;
+                root.querySelectorAll('.arch-node-active').forEach(el => el.classList.remove('arch-node-active'));
+                root.querySelectorAll('.arch-node-dimmed').forEach(el => el.classList.remove('arch-node-dimmed'));
+                root.querySelectorAll('.arch-edge-active').forEach(el => el.classList.remove('arch-edge-active'));
+                root.querySelectorAll('.arch-flow-particle').forEach(el => el.remove());
+            });
+        }
+
+        function updateArchFlowButtons(activeKey) {
+            document.querySelectorAll('.arch-flow-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.flow === activeKey);
+            });
+            const playBtn = document.getElementById('archPlayPauseBtn');
+            if (playBtn) {
+                playBtn.textContent = archIsPaused ? '▶ 재생' : '⏸ 일시정지';
+            }
+        }
+
+        function renderArchStepUI(flow, stepIdx) {
+            const step = flow.steps[stepIdx];
+            const total = flow.steps.length;
+            const inlineBar = document.getElementById('archInlineStepBar');
+            if (inlineBar) {
+                inlineBar.style.display = 'block';
+                inlineBar.innerHTML = `<strong style="color:${flow.color};">${flow.label} (${stepIdx + 1}/${total}단계)</strong> — <strong>${step.title}</strong>: ${step.role} <code style="font-size:11px; color:#94a3b8;">(${step.api})</code>`;
+            }
+            const detailBox = document.getElementById('archDetailContent');
+            if (detailBox) {
+                detailBox.innerHTML = `
+                    <div style="font-size:11.5px; font-weight:700; color:${flow.color}; margin-bottom:4px;">${flow.label} · ${stepIdx + 1} / ${total}단계</div>
+                    <div style="font-size:15px; font-weight:800; color:#f8fafc; margin-bottom:8px;">${step.title}</div>
+                    <div style="margin-bottom:6px;"><span style="color:#38bdf8; font-weight:700;">역할:</span> ${step.role}</div>
+                    <div style="margin-bottom:6px;"><span style="color:#34d399; font-weight:700;">실제 API/함수:</span> <code style="font-size:11.5px;">${step.api}</code></div>
+                    <div><span style="color:#fbbf24; font-weight:700;">데이터/저장 위치:</span> ${step.data}</div>
+                `;
+            }
+        }
+
+        function findArchEdgePath(svg, fromId, toId) {
+            if (!svg || !fromId || !toId) return null;
+            const paths = svg.querySelectorAll('path.flowchart-link');
+            for (const p of paths) {
+                const pid = p.id || '';
+                if (pid.includes(fromId) && pid.includes(toId) && pid.indexOf(fromId) < pid.indexOf(toId)) {
+                    return p;
+                }
+            }
+            return null;
+        }
+
+        function animateArchEdgeParticle(flow, fromId, toId) {
+            if (archParticleRaf) {
+                cancelAnimationFrame(archParticleRaf);
+                archParticleRaf = null;
+            }
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const targets = [];
+
+            ['mermaidTarget1', 'archZoomStage'].forEach(containerId => {
+                const root = document.getElementById(containerId);
+                const svg = root ? root.querySelector('svg') : null;
+                if (!svg) return;
+                svg.querySelectorAll('.arch-edge-active').forEach(el => el.classList.remove('arch-edge-active'));
+                svg.querySelectorAll('.arch-flow-particle').forEach(el => el.remove());
+
+                const edge = findArchEdgePath(svg, fromId, toId);
+                if (!edge || typeof edge.getTotalLength !== 'function') return;
+                edge.classList.add('arch-edge-active');
+                if (reduced) return;
+
+                const totalLen = edge.getTotalLength();
+                if (!totalLen || totalLen <= 0) return;
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('r', '6');
+                circle.setAttribute('fill', flow.color || '#f59e0b');
+                circle.setAttribute('class', 'arch-flow-particle');
+                circle.style.filter = `drop-shadow(0 0 8px ${flow.color || '#f59e0b'})`;
+                (edge.parentNode || svg).appendChild(circle);
+                targets.push({ edge, circle, totalLen });
+            });
+
+            if (targets.length === 0 || reduced) return;
+
+            const duration = 850;
+            const startTime = performance.now();
+            function tick(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                targets.forEach(({ edge, circle, totalLen }) => {
+                    const pt = edge.getPointAtLength(progress * totalLen);
+                    circle.setAttribute('cx', pt.x);
+                    circle.setAttribute('cy', pt.y);
+                    circle.style.opacity = progress > 0.92 ? String((1 - progress) * 12) : '1';
+                });
+                if (progress < 1) {
+                    archParticleRaf = requestAnimationFrame(tick);
+                } else {
+                    archParticleRaf = null;
+                }
+            }
+            archParticleRaf = requestAnimationFrame(tick);
+        }
+
+        function applyArchFlowVisual(flow, stepIdx) {
+            const activeNodeId = flow.steps[stepIdx].node;
+            const prevNodeId = stepIdx > 0 ? flow.steps[stepIdx - 1].node : null;
+            const relatedIds = new Set(flow.steps.map(s => s.node));
+
+            ['mermaidTarget1', 'archZoomStage'].forEach(containerId => {
+                const root = document.getElementById(containerId);
+                if (!root) return;
+                root.style.setProperty('--arch-flow-color', flow.color);
+                root.querySelectorAll('svg .node').forEach(nodeEl => {
+                    const matchedKey = Object.keys(ARCH_NODE_INFO).find(k => nodeEl.id === k || nodeEl.id.includes(`-${k}-`));
+                    nodeEl.classList.remove('arch-node-active', 'arch-node-dimmed');
+                    if (matchedKey === activeNodeId) {
+                        nodeEl.classList.add('arch-node-active');
+                    } else if (matchedKey && !relatedIds.has(matchedKey)) {
+                        nodeEl.classList.add('arch-node-dimmed');
+                    }
+                });
+            });
+            if (prevNodeId && prevNodeId !== activeNodeId) {
+                animateArchEdgeParticle(flow, prevNodeId, activeNodeId);
+            }
+            renderArchStepUI(flow, stepIdx);
+        }
+
+        function showArchNodeDetail(nodeId) {
+            const info = ARCH_NODE_INFO[nodeId];
+            const box = document.getElementById('archDetailContent');
+            if (!box || !info) return;
+            box.innerHTML = `
+                <div style="font-size:15px; font-weight:800; color:#f8fafc; margin-bottom:8px;">${info.title}</div>
+                <div style="margin-bottom:6px;"><span style="color:#38bdf8; font-weight:700;">역할:</span> ${info.role}</div>
+                <div style="margin-bottom:6px;"><span style="color:#34d399; font-weight:700;">주요 API:</span> <code style="font-size:11.5px;">${info.api}</code></div>
+                <div><span style="color:#fbbf24; font-weight:700;">저장 데이터:</span> ${info.data}</div>
+            `;
+        }
+
+        function stopArchTimer() {
+            if (archFlowTimer) {
+                clearInterval(archFlowTimer);
+                archFlowTimer = null;
+            }
+        }
+
+        function startArchTimer() {
+            stopArchTimer();
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!archFlowKey || archIsPaused || reduced) return;
+            const flow = ARCH_FEATURE_FLOWS[archFlowKey];
+            if (!flow) return;
+            const keys = Object.keys(ARCH_FEATURE_FLOWS);
+            archFlowTimer = setInterval(() => {
+                if (archFlowStep + 1 < flow.steps.length) {
+                    archFlowStep++;
+                    applyArchFlowVisual(flow, archFlowStep);
+                } else {
+                    const nextIdx = (keys.indexOf(archFlowKey) + 1) % keys.length;
+                    archFlowKey = keys[nextIdx];
+                    archFlowStep = 0;
+                    updateArchFlowButtons(archFlowKey);
+                    applyArchFlowVisual(ARCH_FEATURE_FLOWS[archFlowKey], 0);
+                }
+            }, 1800);
+        }
+
+        function selectArchFeature(key) {
+            const flow = ARCH_FEATURE_FLOWS[key];
+            if (!flow) return;
+            stopArchTimer();
+            archFlowKey = key;
+            archFlowStep = 0;
+            archIsPaused = false;
+            updateArchFlowButtons(key);
+            applyArchFlowVisual(flow, archFlowStep);
+            startArchTimer();
+        }
+
+        function toggleArchPlayPause() {
+            if (!archFlowKey) {
+                selectArchFeature('chat');
+                return;
+            }
+            archIsPaused = !archIsPaused;
+            updateArchFlowButtons(archFlowKey);
+            if (archIsPaused) {
+                stopArchTimer();
+            } else {
+                startArchTimer();
+            }
+        }
+
+        function stepArchFlow(delta) {
+            if (!archFlowKey) {
+                selectArchFeature('chat');
+                return;
+            }
+            const flow = ARCH_FEATURE_FLOWS[archFlowKey];
+            if (!flow) return;
+            archIsPaused = true;
+            stopArchTimer();
+            updateArchFlowButtons(archFlowKey);
+            archFlowStep = (archFlowStep + delta + flow.steps.length) % flow.steps.length;
+            applyArchFlowVisual(flow, archFlowStep);
+        }
+
+        function resetArchFlow() {
+            stopArchTimer();
+            archFlowKey = null;
+            archFlowStep = 0;
+            archIsPaused = false;
+            clearArchHighlights();
+            updateArchFlowButtons(null);
+            const inlineBar = document.getElementById('archInlineStepBar');
+            if (inlineBar) inlineBar.style.display = 'none';
+            const detailBox = document.getElementById('archDetailContent');
+            if (detailBox) {
+                detailBox.innerHTML = '상단 기능 버튼을 선택하거나 다이어그램 노드를 클릭하면 실제 처리 순서, API, 데이터 저장 위치가 표시됩니다.';
+            }
+        }
+
+        function openArchZoomModal() {
+            const modal = document.getElementById('archZoomModal');
+            const stage = document.getElementById('archZoomStage');
+            const srcSvg = document.querySelector('#mermaidTarget1 svg');
+            if (!modal || !stage) return;
+
+            activeModalMode = 'arch';
+            document.getElementById('archModalFlowBar').style.display = 'flex';
+            document.getElementById('seqModalFlowBar').style.display = 'none';
+            resetArchZoom();
+
+            if (srcSvg) {
+                const clone = srcSvg.cloneNode(true);
+                clone.style.maxWidth = 'none';
+                clone.style.height = 'auto';
+                stage.innerHTML = '';
+                stage.appendChild(clone);
+                stage.querySelectorAll('svg .node').forEach(nodeEl => {
+                    nodeEl.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const match = Object.keys(ARCH_NODE_INFO).find(k => nodeEl.id === k || nodeEl.id.includes(`-${k}-`));
+                        if (match) {
+                            stopArchTimer();
+                            archIsPaused = true;
+                            updateArchFlowButtons(archFlowKey);
+                            showArchNodeDetail(match);
+                        }
+                    });
+                });
+                if (archFlowKey && ARCH_FEATURE_FLOWS[archFlowKey]) {
+                    applyArchFlowVisual(ARCH_FEATURE_FLOWS[archFlowKey], archFlowStep);
+                }
+            } else {
+                stage.innerHTML = '<div style="color:#f87171; padding:24px;">다이어그램을 먼저 렌더링 중입니다. 잠시 후 다시 열어주세요.</div>';
+            }
+            modal.classList.add('active');
+            requestAnimationFrame(() => fitArchZoomToCanvas());
+        }
+
+        const SEQ_FEATURE_FLOWS = {
+            auth: {
+                color: '#3b82f6',
+                label: '🔐 로그인 인증',
+                steps: [
+                    { msgIdx: 0, title: '로그인 요청', from: '👤 사용자', to: '🖥️ 브라우저', api: 'openLoginModal()', data: 'ID / 비밀번호 입력' },
+                    { msgIdx: 1, title: '로그인 API 호출', from: '🖥️ 브라우저', to: '⚙️ Render (server.py)', api: 'POST /api/auth/login', data: 'JSON 요청' },
+                    { msgIdx: 2, title: '계정 조회', from: '⚙️ Render', to: '🗄️ Supabase DB', api: 'Supabase PostgREST', data: 'user_accounts' },
+                    { msgIdx: 3, title: '해시 반환', from: '🗄️ Supabase DB', to: '⚙️ Render', api: 'service_role REST', data: 'password_hash' },
+                    { msgIdx: 5, title: '세션 토큰 저장', from: '⚙️ Render', to: '🗄️ Supabase DB', api: 'PATCH user_accounts', data: 'session_token' },
+                    { msgIdx: 6, title: '인증 응답 반환', from: '⚙️ Render', to: '🖥️ 브라우저', api: '200 OK', data: 'token, role, daily_limit' }
+                ]
+            },
+            sync: {
+                color: '#10b981',
+                label: '💾 데이터 저장',
+                steps: [
+                    { msgIdx: 7, title: '메모/퀴즈/카드 작성', from: '👤 사용자', to: '🖥️ 브라우저', api: 'addMemo() / saveAiQuiz()', data: 'localStorage' },
+                    { msgIdx: 8, title: '동기화 요청', from: '🖥️ 브라우저', to: '⚙️ Render (server.py)', api: 'POST /api/user/save-data', data: '{ type, items }' },
+                    { msgIdx: 9, title: 'DB 동기화', from: '⚙️ Render', to: '🗄️ Supabase DB', api: 'Supabase PostgREST', data: 'user_memos / quizzes / cards' }
+                ]
+            },
+            ai: {
+                color: '#a855f7',
+                label: '🤖 AI 챗봇',
+                steps: [
+                    { msgIdx: 10, title: '자연어 질문', from: '👤 사용자', to: '🖥️ 브라우저', api: 'sendChatMessage()', data: '채팅 메시지' },
+                    { msgIdx: 11, title: 'AI 챗봇 API', from: '🖥️ 브라우저', to: '⚙️ Render (server.py)', api: 'POST /api/chat', data: 'Authorization Bearer' },
+                    { msgIdx: 12, title: 'Gemini 호출', from: '⚙️ Render', to: '☁️ Gemini API', api: 'generate_gemini()', data: 'DCO_WEB_TOOLS 포함' },
+                    { msgIdx: 13, title: '답변/도구 반환', from: '☁️ Gemini API', to: '⚙️ Render', api: 'generateContent', data: 'text 또는 functionCall' },
+                    { msgIdx: 14, title: '프론트엔드 전달', from: '⚙️ Render', to: '🖥️ 브라우저', api: 'executeWebAssistantTool()', data: '시간표/메모/퀴즈 제어' }
+                ]
+            }
+        };
+
+        let activeModalMode = 'arch';
+        let seqFlowKey = null;
+        let seqFlowStep = 0;
+        let seqFlowTimer = null;
+        let seqIsPaused = false;
+        let seqParticleRaf = null;
+
+        function stopSeqTimer() {
+            if (seqFlowTimer) {
+                clearInterval(seqFlowTimer);
+                seqFlowTimer = null;
+            }
+            if (seqParticleRaf) {
+                cancelAnimationFrame(seqParticleRaf);
+                seqParticleRaf = null;
+            }
+        }
+
+        function clearSeqHighlights() {
+            stopSeqTimer();
+            ['mermaidTarget2', 'archZoomStage'].forEach(id => {
+                const root = document.getElementById(id);
+                if (!root) return;
+                root.querySelectorAll('.seq-msg-active').forEach(el => el.classList.remove('seq-msg-active'));
+                root.querySelectorAll('.seq-msg-dimmed').forEach(el => el.classList.remove('seq-msg-dimmed'));
+                root.querySelectorAll('.arch-flow-particle').forEach(el => el.remove());
+            });
+        }
+
+        function updateSeqButtons(activeKey) {
+            document.querySelectorAll('[data-seq]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.seq === activeKey);
+            });
+            const playBtn = document.getElementById('archPlayPauseBtn');
+            if (playBtn && activeModalMode === 'seq') {
+                playBtn.textContent = seqIsPaused ? '▶ 재생' : '⏸ 일시정지';
+            }
+        }
+
+        function applySeqFlowVisual(flow, stepIdx) {
+            const step = flow.steps[stepIdx];
+            const total = flow.steps.length;
+            const inlineBar = document.getElementById('seqInlineStepBar');
+            if (inlineBar) {
+                inlineBar.style.display = 'block';
+                inlineBar.innerHTML = `<strong style="color:${flow.color};">${flow.label} (${stepIdx + 1}/${total}단계)</strong> — <strong>${step.from} → ${step.to}</strong>: ${step.title} <code style="font-size:11px; color:#94a3b8;">(${step.api})</code>`;
+            }
+            if (activeModalMode === 'seq') {
+                const detailBox = document.getElementById('archDetailContent');
+                if (detailBox) {
+                    detailBox.innerHTML = `
+                        <div style="font-size:11.5px; font-weight:700; color:${flow.color}; margin-bottom:4px;">${flow.label} · ${stepIdx + 1} / ${total}단계</div>
+                        <div style="font-size:15px; font-weight:800; color:#f8fafc; margin-bottom:8px;">${step.title}</div>
+                        <div style="margin-bottom:6px;"><span style="color:#38bdf8; font-weight:700;">경로:</span> ${step.from} → ${step.to}</div>
+                        <div style="margin-bottom:6px;"><span style="color:#34d399; font-weight:700;">실제 API/함수:</span> <code style="font-size:11.5px;">${step.api}</code></div>
+                        <div><span style="color:#fbbf24; font-weight:700;">데이터:</span> ${step.data}</div>
+                    `;
+                }
+            }
+
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const targets = [];
+            ['mermaidTarget2', 'archZoomStage'].forEach(containerId => {
+                if (containerId === 'archZoomStage' && activeModalMode !== 'seq') return;
+                const root = document.getElementById(containerId);
+                const svg = root ? root.querySelector('svg') : null;
+                if (!svg) return;
+                svg.querySelectorAll('.arch-flow-particle').forEach(el => el.remove());
+                const lines = svg.querySelectorAll('line.messageLine0, line.messageLine1, path.messageLine0, path.messageLine1');
+                lines.forEach((ln, idx) => {
+                    ln.style.opacity = (idx === step.msgIdx) ? '1' : '0.25';
+                    ln.style.stroke = (idx === step.msgIdx) ? flow.color : '';
+                    ln.style.strokeWidth = (idx === step.msgIdx) ? '3px' : '';
+                });
+                const activeLine = lines[step.msgIdx];
+                if (!activeLine || reduced) return;
+                const x1 = parseFloat(activeLine.getAttribute('x1') || '0');
+                const y1 = parseFloat(activeLine.getAttribute('y1') || '0');
+                const x2 = parseFloat(activeLine.getAttribute('x2') || '0');
+                const y2 = parseFloat(activeLine.getAttribute('y2') || '0');
+                if (x1 === x2 && y1 === y2) return;
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('r', '6');
+                circle.setAttribute('fill', flow.color);
+                circle.setAttribute('class', 'arch-flow-particle');
+                circle.style.filter = `drop-shadow(0 0 8px ${flow.color})`;
+                (activeLine.parentNode || svg).appendChild(circle);
+                targets.push({ circle, x1, y1, x2, y2 });
+            });
+
+            if (targets.length === 0 || reduced) return;
+            const startTime = performance.now();
+            const duration = 850;
+            function tick(now) {
+                const p = Math.min(1, (now - startTime) / duration);
+                targets.forEach(({ circle, x1, y1, x2, y2 }) => {
+                    circle.setAttribute('cx', x1 + (x2 - x1) * p);
+                    circle.setAttribute('cy', y1 + (y2 - y1) * p);
+                    circle.style.opacity = p > 0.92 ? String((1 - p) * 12) : '1';
+                });
+                if (p < 1) {
+                    seqParticleRaf = requestAnimationFrame(tick);
+                } else {
+                    seqParticleRaf = null;
+                }
+            }
+            seqParticleRaf = requestAnimationFrame(tick);
+        }
+
+        function startSeqTimer() {
+            stopSeqTimer();
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!seqFlowKey || seqIsPaused || reduced) return;
+            const flow = SEQ_FEATURE_FLOWS[seqFlowKey];
+            if (!flow) return;
+            const keys = Object.keys(SEQ_FEATURE_FLOWS);
+            seqFlowTimer = setInterval(() => {
+                if (seqFlowStep + 1 < flow.steps.length) {
+                    seqFlowStep++;
+                    applySeqFlowVisual(flow, seqFlowStep);
+                } else {
+                    const nextIdx = (keys.indexOf(seqFlowKey) + 1) % keys.length;
+                    seqFlowKey = keys[nextIdx];
+                    seqFlowStep = 0;
+                    updateSeqButtons(seqFlowKey);
+                    applySeqFlowVisual(SEQ_FEATURE_FLOWS[seqFlowKey], 0);
+                }
+            }, 1800);
+        }
+
+        function startArchAutoCycleIfAllowed() {
+            if (!archIsPaused) {
+                selectArchFeature(archFlowKey || 'chat');
+            }
+            if (!seqIsPaused) {
+                selectSeqFeature(seqFlowKey || 'auth');
+            }
+        }
+
+        function selectSeqFeature(key) {
+            const flow = SEQ_FEATURE_FLOWS[key];
+            if (!flow) return;
+            stopSeqTimer();
+            seqFlowKey = key;
+            seqFlowStep = 0;
+            seqIsPaused = false;
+            updateSeqButtons(key);
+            applySeqFlowVisual(flow, seqFlowStep);
+            startSeqTimer();
+        }
+
+        function openSeqZoomModal() {
+            const modal = document.getElementById('archZoomModal');
+            const stage = document.getElementById('archZoomStage');
+            const srcSvg = document.querySelector('#mermaidTarget2 svg');
+            if (!modal || !stage) return;
+
+            activeModalMode = 'seq';
+            document.getElementById('archModalFlowBar').style.display = 'none';
+            document.getElementById('seqModalFlowBar').style.display = 'flex';
+            resetArchZoom();
+
+            if (srcSvg) {
+                const clone = srcSvg.cloneNode(true);
+                clone.style.maxWidth = 'none';
+                clone.style.height = 'auto';
+                stage.innerHTML = '';
+                stage.appendChild(clone);
+                if (seqFlowKey && SEQ_FEATURE_FLOWS[seqFlowKey]) {
+                    applySeqFlowVisual(SEQ_FEATURE_FLOWS[seqFlowKey], seqFlowStep);
+                }
+            } else {
+                stage.innerHTML = '<div style="color:#f87171; padding:24px;">시퀀스 다이어그램을 먼저 렌더링 중입니다.</div>';
+            }
+            modal.classList.add('active');
+            requestAnimationFrame(() => fitArchZoomToCanvas());
+        }
+
+        function stepActiveModalFlow(delta) {
+            if (activeModalMode === 'seq') {
+                if (!seqFlowKey) { selectSeqFeature('auth'); return; }
+                const flow = SEQ_FEATURE_FLOWS[seqFlowKey];
+                seqIsPaused = true;
+                stopSeqTimer();
+                updateSeqButtons(seqFlowKey);
+                seqFlowStep = (seqFlowStep + delta + flow.steps.length) % flow.steps.length;
+                applySeqFlowVisual(flow, seqFlowStep);
+            } else {
+                stepArchFlow(delta);
+            }
+        }
+
+        function toggleActiveModalPlayPause() {
+            if (activeModalMode === 'seq') {
+                if (!seqFlowKey) { selectSeqFeature('auth'); return; }
+                seqIsPaused = !seqIsPaused;
+                updateSeqButtons(seqFlowKey);
+                if (seqIsPaused) stopSeqTimer(); else startSeqTimer();
+            } else {
+                toggleArchPlayPause();
+            }
+        }
+
+        function resetActiveModalFlow() {
+            if (activeModalMode === 'seq') {
+                clearSeqHighlights();
+                seqFlowKey = null;
+                seqFlowStep = 0;
+                seqIsPaused = false;
+                updateSeqButtons(null);
+                const inlineBar = document.getElementById('seqInlineStepBar');
+                if (inlineBar) inlineBar.style.display = 'none';
+            } else {
+                resetArchFlow();
+            }
+        }
+
+        function closeArchZoomModal() {
+            stopArchTimer();
+            const modal = document.getElementById('archZoomModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        (function initArchZoomEvents() {
+            const canvas = document.getElementById('archZoomCanvas');
+            if (canvas) {
+                canvas.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('.node')) return;
+                    archDragging = true;
+                    archStartX = e.clientX - archPanX;
+                    archStartY = e.clientY - archPanY;
+                });
+                window.addEventListener('pointermove', (e) => {
+                    if (!archDragging) return;
+                    archPanX = e.clientX - archStartX;
+                    archPanY = e.clientY - archStartY;
+                    applyArchTransform();
+                });
+                window.addEventListener('pointerup', () => { archDragging = false; });
+            }
+            document.addEventListener('keydown', (e) => {
+                const modal = document.getElementById('archZoomModal');
+                if (e.key === 'Escape' && modal && modal.classList.contains('active')) {
+                    closeArchZoomModal();
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
