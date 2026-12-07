@@ -2688,8 +2688,9 @@
                                     <!-- 선택지 버튼 동적 생성 -->
                                 </div>
                                 <div class="quiz-result-box" id="quizResultBox"></div>
-                                <div class="quiz-bottom-bar">
-                                    <button class="quiz-nav-action-btn" id="quizNextBtn" style="display: none;" onclick="nextDcoQuiz()">다음 문제 ➔</button>
+                                <div class="quiz-bottom-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <button class="quiz-nav-action-btn" id="quizPrevBtn" style="display: none;" onclick="prevDcoQuiz()">⬅ 이전 문제</button>
+                                    <button class="quiz-nav-action-btn" id="quizNextBtn" onclick="nextDcoQuiz()">다음 문제 ➔</button>
                                 </div>
                             </div>
                         </div>
@@ -4239,10 +4240,45 @@ sequenceDiagram
         let currentQuizIdx = 0;
         let dcoQuizScore = 0;
         let isQuizAnswered = false;
+        let quizUserAnswers = [];
+
+        function ensureQuizUserAnswers() {
+            if (!Array.isArray(quizUserAnswers)) {
+                quizUserAnswers = [];
+            }
+            while (quizUserAnswers.length < dcoQuizList.length) {
+                quizUserAnswers.push(null);
+            }
+            if (quizUserAnswers.length > dcoQuizList.length) {
+                quizUserAnswers = quizUserAnswers.slice(0, dcoQuizList.length);
+            }
+        }
+
+        function recalculateQuizStats() {
+            ensureQuizUserAnswers();
+            let correctCount = 0;
+            let wrongCount = 0;
+            let unansweredCount = 0;
+            dcoQuizList.forEach((item, i) => {
+                const ans = quizUserAnswers[i];
+                if (ans === null || ans === undefined) {
+                    unansweredCount++;
+                } else if (ans === item.answer) {
+                    correctCount++;
+                } else {
+                    wrongCount++;
+                }
+            });
+            const score = dcoQuizList.length > 0
+                ? Math.min(100, Math.round((correctCount * 100) / dcoQuizList.length))
+                : 0;
+            return { score, correctCount, wrongCount, unansweredCount };
+        }
 
         function refreshUserQuizzes() {
             const userAiQuizzes = loadSavedAiQuizzes();
             dcoQuizList = [...baseDcoQuizList, ...userAiQuizzes];
+            ensureQuizUserAnswers();
             if (currentQuizIdx >= dcoQuizList.length) {
                 currentQuizIdx = Math.max(0, dcoQuizList.length - 1);
             }
@@ -4252,26 +4288,31 @@ sequenceDiagram
         function initDcoQuiz() {
             currentQuizIdx = 0;
             dcoQuizScore = 0;
+            quizUserAnswers = new Array(dcoQuizList.length).fill(null);
             renderDcoQuiz();
         }
 
         function renderDcoQuiz() {
-            isQuizAnswered = false;
+            ensureQuizUserAnswers();
             const q = dcoQuizList[currentQuizIdx];
+            const savedAns = quizUserAnswers[currentQuizIdx];
+            isQuizAnswered = (savedAns !== null && savedAns !== undefined);
+
+            const stats = recalculateQuizStats();
+            dcoQuizScore = stats.score;
 
             document.getElementById('quizIndexIndicator').textContent = `(${currentQuizIdx + 1} / ${dcoQuizList.length})`;
             document.getElementById('quizScoreText').textContent = dcoQuizScore;
             document.getElementById('quizCategoryTag').textContent = q.subject;
-            document.getElementById('quizStatusText').textContent = "선택지를 클릭하여 정답을 맞춰보세요";
-
             document.getElementById('quizQuestionText').textContent = `Q${currentQuizIdx + 1}. ${q.question}`;
 
             const resBox = document.getElementById('quizResultBox');
-            resBox.style.display = 'none';
-            resBox.className = 'quiz-result-box';
-
+            const prevBtn = document.getElementById('quizPrevBtn');
             const nextBtn = document.getElementById('quizNextBtn');
-            nextBtn.style.display = 'none';
+
+            if (prevBtn) {
+                prevBtn.style.display = (currentQuizIdx > 0) ? 'inline-block' : 'none';
+            }
 
             const container = document.getElementById('quizOptionsContainer');
             container.innerHTML = '';
@@ -4283,44 +4324,57 @@ sequenceDiagram
                 btn.onclick = () => handleQuizAnswer(idx);
                 container.appendChild(btn);
             });
+
+            const buttons = container.querySelectorAll('.quiz-opt-btn');
+            const isLast = (currentQuizIdx === dcoQuizList.length - 1);
+            const summaryLine = isLast
+                ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12); font-size:12px;">📊 현재 집계: <strong>정답 ${stats.correctCount}</strong> · <strong>오답 ${stats.wrongCount}</strong> · <strong>미응답 ${stats.unansweredCount}</strong></div>`
+                : '';
+
+            if (isQuizAnswered) {
+                if (savedAns === q.answer) {
+                    if (buttons[savedAns]) buttons[savedAns].classList.add('correct');
+                    resBox.className = 'quiz-result-box correct';
+                    resBox.innerHTML = `<strong>🎉 정답입니다!</strong> (다른 보기를 눌러 수정 가능)<br>${q.explanation}${summaryLine}`;
+                    document.getElementById('quizStatusText').textContent = "정답입니다! 👏";
+                } else {
+                    if (buttons[savedAns]) buttons[savedAns].classList.add('wrong');
+                    if (buttons[q.answer]) buttons[q.answer].classList.add('correct');
+                    resBox.className = 'quiz-result-box wrong';
+                    resBox.innerHTML = `<strong>❌ 아쉽습니다! 오답입니다.</strong> (다른 보기를 눌러 수정 가능)<br>${q.explanation}${summaryLine}`;
+                    document.getElementById('quizStatusText').textContent = "오답입니다. 해설을 확인해보세요.";
+                }
+                resBox.style.display = 'block';
+            } else {
+                document.getElementById('quizStatusText').textContent = "선택지를 클릭하여 정답을 맞춰보세요 (미응답 이동 가능)";
+                if (isLast) {
+                    resBox.className = 'quiz-result-box';
+                    resBox.innerHTML = `아직 선택하지 않은 문제입니다.${summaryLine}`;
+                    resBox.style.display = 'block';
+                } else {
+                    resBox.style.display = 'none';
+                    resBox.className = 'quiz-result-box';
+                }
+            }
+
+            if (nextBtn) {
+                nextBtn.style.display = 'inline-block';
+                nextBtn.textContent = isLast
+                    ? `퀴즈 완료 (${dcoQuizScore}점) - 다시 풀기 🔄`
+                    : '다음 문제 ➔';
+            }
         }
 
         function handleQuizAnswer(selectedIdx) {
-            if (isQuizAnswered) return;
-            isQuizAnswered = true;
+            ensureQuizUserAnswers();
+            quizUserAnswers[currentQuizIdx] = selectedIdx;
+            renderDcoQuiz();
+        }
 
-            const q = dcoQuizList[currentQuizIdx];
-            const buttons = document.querySelectorAll('.quiz-opt-btn');
-            buttons.forEach(b => b.disabled = true);
-
-            const resBox = document.getElementById('quizResultBox');
-            const nextBtn = document.getElementById('quizNextBtn');
-
-            if (selectedIdx === q.answer) {
-                dcoQuizScore += Math.round(100 / dcoQuizList.length);
-                if (dcoQuizScore > 100) dcoQuizScore = 100;
-                document.getElementById('quizScoreText').textContent = dcoQuizScore;
-
-                buttons[selectedIdx].classList.add('correct');
-                resBox.className = 'quiz-result-box correct';
-                resBox.innerHTML = `<strong>🎉 정답입니다!</strong><br>${q.explanation}`;
-                document.getElementById('quizStatusText').textContent = "정답입니다! 👏";
-            } else {
-                buttons[selectedIdx].classList.add('wrong');
-                buttons[q.answer].classList.add('correct');
-                resBox.className = 'quiz-result-box wrong';
-                resBox.innerHTML = `<strong>❌ 아쉽습니다! 오답입니다.</strong><br>${q.explanation}`;
-                document.getElementById('quizStatusText').textContent = "오답입니다. 해설을 확인해보세요.";
-            }
-
-            resBox.style.display = 'block';
-
-            if (currentQuizIdx < dcoQuizList.length - 1) {
-                nextBtn.textContent = "다음 문제 ➔";
-                nextBtn.style.display = "inline-block";
-            } else {
-                nextBtn.textContent = `퀴즈 완료 (${dcoQuizScore}점) - 다시 풀기 🔄`;
-                nextBtn.style.display = "inline-block";
+        function prevDcoQuiz() {
+            if (currentQuizIdx > 0) {
+                currentQuizIdx--;
+                renderDcoQuiz();
             }
         }
 
@@ -4329,9 +4383,7 @@ sequenceDiagram
                 currentQuizIdx++;
                 renderDcoQuiz();
             } else {
-                currentQuizIdx = 0;
-                dcoQuizScore = 0;
-                renderDcoQuiz();
+                initDcoQuiz();
             }
         }
 
