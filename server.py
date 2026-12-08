@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import uuid
 import datetime
@@ -354,67 +355,82 @@ def get_current_user(token):
 def generate_gemini(prompt_text, system_instruction=None, tools=None):
     if not api_key:
         raise Exception(".env 파일에 GEMINI_API_KEY가 설정되지 않았습니다.")
-    
-    last_error = None
-    for model in CANDIDATE_MODELS:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-            payload = {
-                "contents": [{"parts": [{"text": prompt_text}]}],
-                "generationConfig": {"temperature": 0.7}
-            }
-            if system_instruction:
-                payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-            if tools:
-                payload["tools"] = tools
 
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                res_data = json.loads(resp.read().decode("utf-8"))
-                candidates = res_data.get("candidates", [{}])
-                parts = candidates[0].get("content", {}).get("parts", [{}])
-                first_part = parts[0] if parts else {}
-                
-                # Tool call (functionCall) 발생 시
-                if "functionCall" in first_part:
-                    return {
-                        "type": "function_call",
-                        "function_call": first_part["functionCall"]
-                    }
-                
-                # 일반 텍스트 응답
-                raw_text = first_part.get("text", "")
-                cleaned = raw_text.replace("```json", "").replace("```", "").strip()
-                if tools is None:
-                    return cleaned
-                return {
-                    "type": "text",
-                    "text": cleaned
-                }
-        except urllib.error.HTTPError as e:
-            err_detail = f"HTTP {e.code}"
+    env_model = (os.getenv("GEMINI_MODEL") or "").strip()
+    raw_models = ([env_model] if env_model else []) + list(CANDIDATE_MODELS)
+    models_to_try = list(dict.fromkeys(m for m in raw_models if m))
+
+    last_error = None
+    for model in models_to_try:
+        for attempt in range(2):
             try:
-                err_body = e.read().decode("utf-8", errors="replace")
-                err_json = json.loads(err_body)
-                err_obj = err_json.get("error", {}) if isinstance(err_json, dict) else {}
-                err_code = err_obj.get("code", e.code)
-                err_status = err_obj.get("status", "")
-                err_msg = err_obj.get("message", "")
-                if err_msg or err_status:
-                    err_detail = f"HTTP {err_code} ({err_status}): {err_msg}" if err_status else f"HTTP {err_code}: {err_msg}"
-                elif err_body:
-                    err_detail = f"HTTP {e.code}: {err_body[:200]}"
-            except Exception:
-                err_detail = str(e)
-            last_error = err_detail
-            continue
-        except Exception as e:
-            last_error = e
-            continue
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                payload = {
+                    "contents": [{"parts": [{"text": prompt_text}]}],
+                    "generationConfig": {"temperature": 0.7}
+                }
+                if system_instruction:
+                    payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
+                if tools:
+                    payload["tools"] = tools
+
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    candidates = res_data.get("candidates", [{}])
+                    parts = candidates[0].get("content", {}).get("parts", [{}])
+                    first_part = parts[0] if parts else {}
+
+                    # Tool call (functionCall) 발생 시
+                    if "functionCall" in first_part:
+                        return {
+                            "type": "function_call",
+                            "function_call": first_part["functionCall"]
+                        }
+
+                    # 일반 텍스트 응답
+                    raw_text = first_part.get("text", "")
+                    cleaned = raw_text.replace("```json", "").replace("```", "").strip()
+                    if tools is None:
+                        return cleaned
+                    return {
+                        "type": "text",
+                        "text": cleaned
+                    }
+            except urllib.error.HTTPError as e:
+                err_detail = f"HTTP {e.code}"
+                err_status = ""
+                try:
+                    err_body = e.read().decode("utf-8", errors="replace")
+                    err_json = json.loads(err_body)
+                    err_obj = err_json.get("error", {}) if isinstance(err_json, dict) else {}
+                    err_code = err_obj.get("code", e.code)
+                    err_status = err_obj.get("status", "")
+                    err_msg = err_obj.get("message", "")
+                    if err_msg or err_status:
+                        err_detail = f"HTTP {err_code} ({err_status}): {err_msg}" if err_status else f"HTTP {err_code}: {err_msg}"
+                    elif err_body:
+                        err_detail = f"HTTP {e.code}: {err_body[:200]}"
+                except Exception:
+                    err_detail = str(e)
+
+                print(f"[Gemini {model}] attempt={attempt + 1} HTTP {e.code} ({err_status or 'ERROR'})")
+                last_error = err_detail
+
+                if e.code == 503 and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                if e.code == 429:
+                    last_error = f"HTTP 429 (QUOTA_EXCEEDED): {err_detail}"
+                break
+            except Exception as e:
+                print(f"[Gemini {model}] attempt={attempt + 1} {type(e).__name__}")
+                last_error = e
+                break
 
     raise Exception(f"Gemini API 오류 ({last_error})")
 
