@@ -2434,6 +2434,45 @@
                 border-top: 1px solid rgba(56, 189, 248, 0.25);
             }
         }
+        .ai-guest-locked {
+            opacity: 0.85;
+            border-style: dashed !important;
+        }
+        .main-wide-left,
+        .main-wide-right,
+        .dashboard-row-split,
+        .dash-card {
+            min-width: 0;
+        }
+        @media (max-width: 768px) {
+            .dash-header {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .today-item {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .dash-card,
+            .day-column-box,
+            .today-item {
+                max-width: 100%;
+            }
+        }
+        .btn-spinner {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: btnSpin 0.7s linear infinite;
+            vertical-align: -2px;
+            margin-right: 6px;
+        }
+        @keyframes btnSpin {
+            to { transform: rotate(360deg); }
+        }
 </style>
 </head>
 <body>
@@ -4951,6 +4990,17 @@ sequenceDiagram
                 }
                 msgsBox.appendChild(botEl);
             } catch (err) {
+                // Render 배포 환경(*.onrender.com)에서는 브라우저 직접 호출 폴백 차단
+                if (window.location.hostname.endsWith('.onrender.com')) {
+                    localStorage.removeItem('dco_gemini_api_key');
+                    msgsBox.removeChild(loadingEl);
+                    const botEl = document.createElement('div');
+                    botEl.className = 'chat-msg bot';
+                    botEl.textContent = '⚠️ 서버 AI 응답에 실패했습니다. 잠시 후 다시 시도해주세요.';
+                    msgsBox.appendChild(botEl);
+                    msgsBox.scrollTop = msgsBox.scrollHeight;
+                    return;
+                }
                 // 만약 백엔드 서버가 안 켜져있거나 GitHub Pages일 경우 브라우저 직접 호출 시도
                 console.warn('Local chat server error, checking direct key:', err);
                 let apiKey = localStorage.getItem('dco_gemini_api_key');
@@ -5014,9 +5064,10 @@ sequenceDiagram
                 }
             } catch (e) {
                 console.warn('Local server error or offline:', e);
-                // 로컬 서버에서 에러가 난 경우 사용자에게 에러 알림 (불필요한 프롬프트 방지)
-                if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-                    throw new Error('로컬 AI 서버 응답 실패: ' + e.message);
+                // Render 배포 환경(*.onrender.com)에서는 API 키 입력 폴백 차단
+                if (window.location.hostname.endsWith('.onrender.com')) {
+                    localStorage.removeItem('dco_gemini_api_key');
+                    throw new Error('서버 AI 응답 실패: ' + (e.message || '잠시 후 다시 시도해주세요.'));
                 }
             }
 
@@ -5565,11 +5616,44 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
                 if (btnMyRep) btnMyRep.style.display = 'none';
             }
 
+            updateGuestAiFeatureIndicators(Boolean(user));
+
             // 사용자별 데이터 동기화 및 UI 갱신
             refreshUserCards();
             refreshUserQuizzes();
             refreshUserMemos();
             loadUserChatHistory();
+        }
+
+        function updateGuestAiFeatureIndicators(isLoggedIn) {
+            const btnMap = [
+                { id: 'btnStudyGenQuiz', orig: '⚡ 퀴즈 출제' },
+                { id: 'btnGenCard', orig: '✨ AI생성' },
+                { id: 'btnGenQuiz', orig: '✨ AI출제' }
+            ];
+            btnMap.forEach(({ id, orig }) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (isLoggedIn) {
+                    el.classList.remove('ai-guest-locked');
+                    el.removeAttribute('title');
+                    el.textContent = orig;
+                } else {
+                    el.classList.add('ai-guest-locked');
+                    el.title = '로그인 후 이용 가능';
+                    el.textContent = `🔒 ${orig} (로그인 필요)`;
+                }
+            });
+            const chatFab = document.querySelector('.chat-fab');
+            if (chatFab) {
+                if (isLoggedIn) {
+                    chatFab.classList.remove('ai-guest-locked');
+                    chatFab.title = 'AI 챗봇 열기';
+                } else {
+                    chatFab.classList.add('ai-guest-locked');
+                    chatFab.title = '로그인 후 이용 가능 (창 열기 가능)';
+                }
+            }
         }
 
         async function syncUserDataToServer(type, items) {
@@ -5667,6 +5751,15 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
                 return;
             }
 
+            const loginBtn = document.getElementById('btnLoginSubmit');
+            if (loginBtn && loginBtn.disabled) return;
+            const origBtnHtml = loginBtn ? loginBtn.innerHTML : '로그인 완료';
+            if (loginBtn) {
+                loginBtn.disabled = true;
+                loginBtn.style.opacity = '0.75';
+                loginBtn.innerHTML = '<span class="btn-spinner"></span>로그인 중...';
+            }
+
             const targetUrl = (window.location.protocol === 'file:')
                 ? 'http://localhost:8080/api/auth/login'
                 : '/api/auth/login';
@@ -5691,6 +5784,12 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
                 alert(`환영합니다, ${currentUser.name}님! (${currentUser.role === 'admin' ? '관리자 권한' : '일반 회원: 오늘 5회 이용 가능'})`);
             } catch (err) {
                 alert('로그인 서버 통신 오류: ' + err.message);
+            } finally {
+                if (loginBtn) {
+                    loginBtn.disabled = false;
+                    loginBtn.style.opacity = '1';
+                    loginBtn.innerHTML = origBtnHtml;
+                }
             }
         }
 
@@ -6315,7 +6414,7 @@ AWS 및 데이터센터 인프라 현장에서 필수적인 실무 꿀팁 카드
                     </div>
                 </div>
 
-                <button class="auth-btn" style="padding:10px; margin-top:8px; background:#3b82f6; color:#fff; font-size:14px; text-align:center;" onclick="submitLogin()">로그인 완료</button>
+                <button id="btnLoginSubmit" class="auth-btn" style="padding:10px; margin-top:8px; background:#3b82f6; color:#fff; font-size:14px; text-align:center;" onclick="submitLogin()">로그인 완료</button>
                 
                 <div style="text-align:center; font-size:12px; margin-top:6px; color:#94a3b8;">
                     아직 계정이 없으신가요? <a href="javascript:void(0)" onclick="openRegisterModal()" style="color:#38bdf8; text-decoration:underline;">회원가입 하기</a>

@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import hmac
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 import urllib.parse
 from http.server import HTTPServer, SimpleHTTPRequestHandler
@@ -533,51 +534,66 @@ class DCODashboardHandler(SimpleHTTPRequestHandler):
 
             try:
                 username = user["username"]
-                # 1) memos
-                raw_memos = supabase_request("user_memos", "GET", {
-                    "username": f"eq.{username}",
-                    "select": "id,text,date,subject",
-                    "order": "created_at.desc"
-                }) or []
-                memos = []
-                for m in raw_memos:
-                    memos.append({
+
+                def fetch_memos():
+                    return supabase_request("user_memos", "GET", {
+                        "username": f"eq.{username}",
+                        "select": "id,text,date,subject",
+                        "order": "created_at.desc"
+                    }) or []
+
+                def fetch_cards():
+                    return supabase_request("user_knowledge_cards", "GET", {
+                        "username": f"eq.{username}",
+                        "select": "data",
+                        "order": "created_at.asc"
+                    }) or []
+
+                def fetch_quizzes():
+                    return supabase_request("user_quizzes", "GET", {
+                        "username": f"eq.{username}",
+                        "select": "data",
+                        "order": "created_at.asc"
+                    }) or []
+
+                def fetch_chat():
+                    return supabase_request("user_chat_logs", "GET", {
+                        "username": f"eq.{username}",
+                        "select": "id,question,reply,timestamp",
+                        "order": "created_at.asc"
+                    }) or []
+
+                with ThreadPoolExecutor(max_workers=4) as executor:
+                    f_memos = executor.submit(fetch_memos)
+                    f_cards = executor.submit(fetch_cards)
+                    f_quizzes = executor.submit(fetch_quizzes)
+                    f_chat = executor.submit(fetch_chat)
+
+                    raw_memos = f_memos.result()
+                    raw_cards = f_cards.result()
+                    raw_quizzes = f_quizzes.result()
+                    raw_chat = f_chat.result()
+
+                memos = [
+                    {
                         "id": m.get("id"),
                         "text": m.get("text"),
                         "date": m.get("date"),
                         "subject": m.get("subject", "학습 메모")
-                    })
-
-                # 2) cards
-                raw_cards = supabase_request("user_knowledge_cards", "GET", {
-                    "username": f"eq.{username}",
-                    "select": "data",
-                    "order": "created_at.asc"
-                }) or []
+                    }
+                    for m in raw_memos
+                ]
                 cards = [c["data"] for c in raw_cards if "data" in c]
-
-                # 3) quizzes
-                raw_quizzes = supabase_request("user_quizzes", "GET", {
-                    "username": f"eq.{username}",
-                    "select": "data",
-                    "order": "created_at.asc"
-                }) or []
                 quizzes = [q["data"] for q in raw_quizzes if "data" in q]
-
-                # 4) chat
-                raw_chat = supabase_request("user_chat_logs", "GET", {
-                    "username": f"eq.{username}",
-                    "select": "id,question,reply,timestamp",
-                    "order": "created_at.asc"
-                }) or []
-                chat = []
-                for c in raw_chat:
-                    chat.append({
+                chat = [
+                    {
                         "id": c.get("id"),
                         "question": c.get("question"),
                         "reply": c.get("reply"),
                         "timestamp": c.get("timestamp")
-                    })
+                    }
+                    for c in raw_chat
+                ]
 
                 self.send_json({
                     "memos": memos,
@@ -828,17 +844,15 @@ class DCODashboardHandler(SimpleHTTPRequestHandler):
                     )
 
                     today = get_today_str()
-                    usage_rec = supabase_request("api_daily_usage", "GET", {
-                        "username": f"eq.{u_name}",
-                        "usage_date": f"eq.{today}",
-                        "select": "call_count"
-                    })
-                    today_used = usage_rec[0]["call_count"] if usage_rec else 0
-
                     all_usages = supabase_request("api_daily_usage", "GET", {
                         "username": f"eq.{u_name}",
-                        "select": "call_count"
+                        "select": "usage_date,call_count"
                     }) or []
+                    today_used = sum(
+                        item.get("call_count", 0)
+                        for item in all_usages
+                        if item.get("usage_date") == today
+                    )
                     total_used = sum(item.get("call_count", 0) for item in all_usages)
 
                     max_limit = 9999 if user_info.get("role") == "admin" else 5
